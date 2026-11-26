@@ -11,7 +11,7 @@ on:
 jobs:
   record:
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       BW_REVIEW_CODE: ${{ secrets.BW_REVIEW_CODE }}
       BW_REVIEW_EMAIL: ${{ secrets.BW_REVIEW_EMAIL }}
@@ -79,14 +79,9 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p out
-          perl -e '$SIG{INT}="DEFAULT"; exec @ARGV' xcrun simctl io "$UDID" recordVideo --codec h264 --force out/review.mp4 > out/rec.log 2>&1 &
-          REC=$!
-          sleep 4
-          python3 ci/review/${{ inputs.flow || 'bw_flow.py' }} 2>&1 | sed -E "s/${BW_REVIEW_CODE:-ZZZZZZZZ}/******/g" | tee out/flow.log
+          python3 -u ci/review/bw_flow.py 2>&1 | sed -E "s/${BW_REVIEW_CODE:-ZZZZZZZZ}/******/g" | tee out/flow.log
           RC=${PIPESTATUS[0]}
-          sleep 3
-          pkill -INT -f "simctl io .*recordVideo" || kill -INT $REC || true
-          sleep 6; wait $REC || true
+          sleep 5
           [ -n "${BW_REVIEW_CODE:-}" ] && sed -i '' "s/${BW_REVIEW_CODE}/******/g" out/appium.log out/flow.log 2>/dev/null || true
           ls -la out
           exit $RC

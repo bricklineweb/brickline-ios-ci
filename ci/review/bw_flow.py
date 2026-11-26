@@ -6,8 +6,10 @@ from appium.options.ios import XCUITestOptions
 from appium.webdriver.common.appiumby import AppiumBy
 
 import signal
-signal.signal(signal.SIGALRM, lambda *a: (print('WATCHDOG'), os._exit(3)))
-signal.alarm(1700)
+import subprocess
+class Watchdog(BaseException): pass
+def _wd(*a): raise Watchdog()
+signal.signal(signal.SIGALRM, _wd)
 OUT = 'out'; os.makedirs(OUT, exist_ok=True)
 CODE = os.environ.get('BW_REVIEW_CODE', '')
 EMAIL = os.environ.get('BW_REVIEW_EMAIL', '')
@@ -25,6 +27,13 @@ opts.set_capability('shouldTerminateApp', True)
 opts.set_capability('autoAcceptAlerts', False)
 d = webdriver.Remote('http://127.0.0.1:4723', options=opts)
 fails = []; n = 0
+try: d.update_settings({'waitForIdleTimeout': 0, 'animationCoolOffTimeout': 0, 'snapshotMaxDepth': 60})
+except Exception as e: print('settings', e)
+REC = subprocess.Popen(['xcrun', 'simctl', 'io', os.environ['UDID'], 'recordVideo', '--codec', 'h264', '--force', OUT + '/review.mp4'])
+time.sleep(4)
+d.terminate_app('com.bricklineweb.app'); time.sleep(2)
+d.activate_app('com.bricklineweb.app')   # the recording starts with the app launch
+signal.alarm(1800)
 
 def shot(tag):
     global n; n += 1
@@ -76,6 +85,15 @@ def type_into(kind, text):
     e[0].click(); time.sleep(0.6); e[0].send_keys(text)
 
 
+import atexit
+def stop_rec():
+    if REC.poll() is not None: return
+    try:
+        REC.send_signal(signal.SIGINT); REC.wait(timeout=120); print('recording stopped rc', REC.returncode)
+    except Exception as e:
+        print('stop_rec failed', e); REC.kill()
+
+atexit.register(stop_rec)
 TABT = ['Link', 'Button', 'Other', 'StaticText']
 
 def reset_ui():
@@ -126,20 +144,17 @@ def language(cur, name):
             els = [x for x in d.find_elements(AppiumBy.IOS_PREDICATE, pred) if x.is_displayed()]
             if els: sel = els[-1]; break
         if not sel: dump('lang_' + name); raise RuntimeError('language select not found')
-        sel.click(); time.sleep(1.5); shot('lang_picker_' + name)
-        w = d.find_elements(AppiumBy.CLASS_NAME, 'XCUIElementTypePickerWheel')
-        if not w: dump('lang_nopicker_' + name); raise RuntimeError('no picker wheel')
-        w[0].send_keys(name); time.sleep(1)
-        e = find('Done', exact=True, types=['Button'], timeout=3)
-        if e: e.click()
-        time.sleep(4)
+        sel.click(); time.sleep(2); shot('lang_popup_' + name)
+        opt = find(name, exact=True, types=['Button', 'StaticText', 'Other', 'MenuItem', 'Cell'], timeout=6)
+        if not opt: dump('lang_nopopup_' + name); raise RuntimeError('language option not found: ' + name)
+        opt.click(); time.sleep(5)
     return f
 step('language_de', language('English', 'Deutsch'))
-step('menu_de', tab('Menü'))
-step('language_ja', language('Deutsch', '日本語'))
-step('menu_ja', tab('メニュー'))
-step('language_en', language('日本語', 'English'))
-step('menu_en', tab('Menu'))
+step('menu_de', lambda: [reset_ui(), tap('Menü', types=TABT, timeout=15)])
+step('language_ar', language('Deutsch', 'العربية'))
+step('menu_ar', lambda: [reset_ui(), tap('القائمة', types=TABT, timeout=15)])
+step('language_en', language('العربية', 'English'))
+step('menu_en', lambda: [reset_ui(), tap('Menu', types=TABT, timeout=15)])
 step('open_sign_in', lambda: tap('Sign in', types=['Link', 'Button']))
 step('sign_in_page', lambda: time.sleep(2))
 step('email_code_link', lambda: tap('Use an email code instead', types=['Button', 'Link', 'StaticText', 'Other']))
@@ -176,5 +191,7 @@ def dismiss():
 step('delete_cancel', dismiss)
 step('end', lambda: time.sleep(2))
 print('FAILED STEPS:', fails)
-d.quit()
+stop_rec()
+try: d.quit()
+except Exception: pass
 sys.exit(1 if any(f in fails for f in ('open_sign_in', 'email_code_link', 'type_email', 'email_me_code', 'type_code', 'signed_in')) else 0)
