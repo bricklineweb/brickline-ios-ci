@@ -1,0 +1,16 @@
+{
+ "appId": "com.bricklineweb.app",
+ "appName": "Brickline Web",
+ "webDir": "www",
+ "backgroundColor": "#0f1c26",
+ "server": {
+  "url": "https://app.bricklineweb.com/",
+  "cleartext": false,
+  "allowNavigation": ["app.bricklineweb.com", "bricklineweb.com", "*.bricklineweb.com", "checkout.stripe.com", "challenges.cloudflare.com"]
+ },
+ "ios": {
+  "contentInset": "automatic",
+  "limitsNavigationsToAppBoundDomains": false,
+  "appendUserAgent": "BricklineApp/1.1 (iOS) BricklineStore/appstore"
+ }
+}

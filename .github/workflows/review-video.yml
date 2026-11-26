@@ -1,0 +1,95 @@
+name: review-video
+# Builds the Brickline Web (clientapp) iOS app for the Simulator, records an App Review screen video with
+# `xcrun simctl io recordVideo` while an Appium/XCUITest script drives the real review flow
+# (launch -> Services -> Assistant -> Menu -> language -> Sign in with the reviewer demo account -> signed in -> Messages -> Delete account dialog).
+# Output: artifact "review-video" (review.mp4 + step screenshots). No signing secrets needed; BW_REVIEW_CODE = the fixed demo-account code.
+on:
+  workflow_dispatch:
+    inputs:
+      runner: { description: "macOS runner label", required: false, default: "macos-15-intel" }
+      flow: { description: "flow script (ci/review/bw_flow.py)", required: false, default: "bw_flow.py" }
+jobs:
+  record:
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 60
+    env:
+      BW_REVIEW_CODE: ${{ secrets.BW_REVIEW_CODE }}
+      BW_REVIEW_EMAIL: ${{ secrets.BW_REVIEW_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: build simulator app (no signing)
+        run: |
+          set -euo pipefail
+          cd wrap/clientapp
+          npm install --no-audit --no-fund
+          npx cap sync ios
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          ruby ../../ci/integrate.rb ios/App/App.xcodeproj com.bricklineweb.app --resources PrivacyInfo.xcprivacy
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > "$RUNNER_TEMP/xcb.log" 2>&1 || { grep -n "error:" "$RUNNER_TEMP/xcb.log" | head -40; tail -60 "$RUNNER_TEMP/xcb.log"; exit 1; }
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name "App.app" -maxdepth 3 | head -1); echo "APP=$APP"; echo "APP=$APP" >> "$GITHUB_ENV"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"; /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+      - name: boot simulator
+        run: |
+          set -euo pipefail
+          xcrun simctl list runtimes
+          UDID=$(python3 - <<'PY'
+          import json,subprocess
+          j=json.loads(subprocess.check_output(['xcrun','simctl','list','-j','devices','available']))
+          best=None
+          for rt,devs in j['devices'].items():
+              if 'iOS' not in rt: continue
+              ver=[int(x) for x in rt.split('iOS-')[-1].split('-')]
+              for d in devs:
+                  n=d['name']
+                  if not n.startswith('iPhone') or 'Max' in n or 'Plus' in n or 'SE' in n or 'mini' in n: continue
+                  key=(ver, 'Pro' in n, n)
+                  if best is None or key>best[0]: best=(key,d['udid'],n,rt)
+          print(best[1]); import sys; print(best[2:],file=sys.stderr)
+          PY
+          )
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          open -a Simulator --args -CurrentDeviceUDID "$UDID" || true
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl listapps "$UDID" | grep -i bricklineweb | head -3 || true
+      - name: install Appium
+        run: |
+          set -euo pipefail
+          npm install -g appium
+          appium driver install xcuitest
+          python3 -m pip install --user --break-system-packages Appium-Python-Client || python3 -m pip install --user Appium-Python-Client
+          WDA=$(find "$HOME/.appium" "$(npm root -g)" -type d -name WebDriverAgent.xcodeproj -prune -print 2>/dev/null | head -1 | xargs dirname)
+          echo "WDA project dir: $WDA"; echo "WDA=$WDA" >> "$GITHUB_ENV"
+          cd "$WDA"
+          xcodebuild build-for-testing -project WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/wda" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/wda-build.log" 2>&1 || { tail -60 "$RUNNER_TEMP/wda-build.log"; exit 1; }
+          echo "WDA built:"; ls "$RUNNER_TEMP/wda/Build/Products"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          (appium --log-level info --port 4723 > "$GITHUB_WORKSPACE/out/appium.log" 2>&1 &)
+          sleep 8; curl -s localhost:4723/status | head -c 300
+      - name: record + drive the review flow
+        run: |
+          set -uo pipefail
+          mkdir -p out
+          perl -e '$SIG{INT}="DEFAULT"; exec @ARGV' xcrun simctl io "$UDID" recordVideo --codec h264 --force out/review.mp4 > out/rec.log 2>&1 &
+          REC=$!
+          sleep 4
+          python3 ci/review/${{ inputs.flow || 'bw_flow.py' }} 2>&1 | sed -E "s/${BW_REVIEW_CODE:-ZZZZZZZZ}/******/g" | tee out/flow.log
+          RC=${PIPESTATUS[0]}
+          sleep 3
+          pkill -INT -f "simctl io .*recordVideo" || kill -INT $REC || true
+          sleep 6; wait $REC || true
+          [ -n "${BW_REVIEW_CODE:-}" ] && sed -i '' "s/${BW_REVIEW_CODE}/******/g" out/appium.log out/flow.log 2>/dev/null || true
+          ls -la out
+          exit $RC
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: review-video, path: out, retention-days: 1, if-no-files-found: warn }
