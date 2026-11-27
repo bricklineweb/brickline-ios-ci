@@ -33,7 +33,7 @@ REC = subprocess.Popen(['xcrun', 'simctl', 'io', os.environ['UDID'], 'recordVide
 time.sleep(4)
 d.terminate_app('com.bricklineweb.app'); time.sleep(2)
 d.activate_app('com.bricklineweb.app')   # the recording starts with the app launch
-signal.alarm(2700)
+signal.alarm(3300)
 
 def shot(tag):
     global n; n += 1
@@ -108,15 +108,12 @@ def tab(name):
         reset_ui(); tap(name, types=TABT); time.sleep(2)
     return f
 
-time.sleep(7); shot('launch'); dump('launch')
-step('home_scroll', lambda: [swipe_up(0.6) or time.sleep(0.5) for _ in range(3)])
+time.sleep(7); shot('launch')
 def to_footer():
     for _ in range(14):
         if find('Website by', exact=False, timeout=1): break
         swipe_up(0.6); time.sleep(0.4)
-step('footer_badge', to_footer)
 step('services_tab', tab('Services'))
-step('services_scroll', lambda: [swipe_up(0.5) or time.sleep(0.6) for _ in range(2)])
 
 def assistant():
     tap('Assistant', types=['Button', 'Link', 'Other']); time.sleep(3); shot('assistant_open')
@@ -134,7 +131,6 @@ step('assistant', assistant)
 step('assistant_close', lambda: [reset_ui(), time.sleep(1)])
 step('home_tab', tab('Home'))
 step('menu_open', tab('Menu'))
-step('menu_dump', lambda: dump('menu_sheet'))
 
 def language(cur, name):
     def f():
@@ -152,10 +148,6 @@ def language(cur, name):
         if not opt: dump('lang_nopopup_' + name); raise RuntimeError('language option not found: ' + name)
         opt.click(); time.sleep(5)
     return f
-step('language_de', language('English', 'Deutsch'))
-step('menu_de', lambda: [reset_ui(), tap('Menü', types=TABT, timeout=15)])
-step('language_en', language('Deutsch', 'English'))
-step('menu_en', lambda: [reset_ui(), tap('Menu', types=TABT, timeout=15)])
 step('open_sign_in', lambda: tap('Sign in', types=['Link', 'Button']))
 step('sign_in_page', lambda: time.sleep(2))
 step('email_code_link', lambda: tap('Use an email code instead', types=['Button', 'Link', 'StaticText', 'Other']))
@@ -190,6 +182,11 @@ step('delete_account', delete_acct)
 def dismiss():
     time.sleep(1.5); shot('delete_dialog'); d.switch_to.alert.dismiss()
 step('delete_cancel', dismiss)
+step('footer_badge', to_footer)
+step('language_de', language('English', 'Deutsch'))
+step('menu_de', lambda: [reset_ui(), tap('Menü', types=TABT, timeout=15)])
+step('language_en', language('Deutsch', 'English'))
+step('menu_en', lambda: [reset_ui(), tap('Menu', types=TABT, timeout=15)])
 step('end', lambda: time.sleep(2))
 print('FAILED STEPS:', fails)
 stop_rec()
