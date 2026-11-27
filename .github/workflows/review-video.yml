@@ -74,7 +74,8 @@ jobs:
           echo "WDA built:"; ls "$RUNNER_TEMP/wda/Build/Products"
           mkdir -p "$GITHUB_WORKSPACE/out"
           (appium --log-level info --port 4723 > "$GITHUB_WORKSPACE/out/appium.log" 2>&1 &)
-          sleep 8; curl -s localhost:4723/status | head -c 300
+          for i in $(seq 1 45); do curl -sf localhost:4723/status >/dev/null && break; sleep 4; done
+          curl -s localhost:4723/status | head -c 300 || true
       - name: record + drive the review flow
         run: |
           set -uo pipefail
