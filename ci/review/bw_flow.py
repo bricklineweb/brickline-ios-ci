@@ -68,6 +68,10 @@ def step(tag, fn):
 
 def tap(text, exact=True, types=None, timeout=6):
     e = find(text, exact, types, timeout)
+    for _ in range(7):
+        if e: break
+        swipe_up(0.4); time.sleep(0.5)
+        e = find(text, exact, types, 2)
     if not e: raise RuntimeError('not found: ' + text)
     e.click()
 
@@ -152,10 +156,11 @@ step('open_sign_in', lambda: tap('Sign in', types=['Link', 'Button']))
 step('sign_in_page', lambda: time.sleep(2))
 step('email_code_link', lambda: tap('Use an email code instead', types=['Button', 'Link', 'StaticText', 'Other']))
 def field(kind_list, text, tag):
-    for _ in range(8):
+    for i in range(9):
         els = []
         for k in kind_list: els += [x for x in d.find_elements(AppiumBy.CLASS_NAME, 'XCUIElementType' + k) if x.is_displayed()]
         if els: break
+        if i >= 1: swipe_up(0.35)
         time.sleep(1)
     if not els: dump(tag); raise RuntimeError('no field ' + tag)
     els[0].click(); time.sleep(1); els[0].send_keys(text); time.sleep(1)
