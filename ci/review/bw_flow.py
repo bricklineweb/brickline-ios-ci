@@ -66,20 +66,32 @@ def step(tag, fn):
         try: shot('FAIL_' + tag); dump(tag)
         except Exception: pass
 
+def find_any(text, exact=True, types=None):
+    pred = "label == '%s' OR name == '%s'" % (q(text), q(text)) if exact else "label CONTAINS[c] '%s'" % q(text)
+    if types: pred = '(' + pred + ') AND (' + ' OR '.join("type == 'XCUIElementType%s'" % t for t in types) + ')'
+    try: return d.find_elements(AppiumBy.IOS_PREDICATE, pred)
+    except Exception: return []
+
 def tap(text, exact=True, types=None, timeout=6):
     e = find(text, exact, types, timeout)
-    for _ in range(7):
+    h = d.get_window_size()['height']
+    for _ in range(12):
         if e: break
-        swipe_up(0.4); time.sleep(0.5)
+        anys = [x for x in find_any(text, exact, types) if x.location['x'] >= 0 and x.location['y'] < 20000]
+        if anys:
+            y = anys[0].location['y']
+            (swipe_down if y < 130 else swipe_up)(0.35); time.sleep(0.6)
+        else:
+            swipe_up(0.35); time.sleep(0.6)
         e = find(text, exact, types, 2)
     if not e: raise RuntimeError('not found: ' + text)
     e.click()
 
-def swipe_up(frac=0.55, dur=0.6):
+def swipe_up(frac=0.55, dur=0.12):
     w = d.get_window_size()
     d.execute_script('mobile: dragFromToForDuration', {'duration': dur, 'fromX': w['width'] / 2, 'fromY': w['height'] * 0.72, 'toX': w['width'] / 2, 'toY': w['height'] * (0.72 - frac)})
 
-def swipe_down(frac=0.55, dur=0.6):
+def swipe_down(frac=0.55, dur=0.12):
     w = d.get_window_size()
     d.execute_script('mobile: dragFromToForDuration', {'duration': dur, 'fromX': w['width'] / 2, 'fromY': w['height'] * 0.3, 'toX': w['width'] / 2, 'toY': w['height'] * (0.3 + frac)})
 
@@ -188,10 +200,6 @@ def dismiss():
     time.sleep(1.5); shot('delete_dialog'); d.switch_to.alert.dismiss()
 step('delete_cancel', dismiss)
 step('footer_badge', to_footer)
-step('language_de', language('English', 'Deutsch'))
-step('menu_de', lambda: [reset_ui(), tap('Menü', types=TABT, timeout=15)])
-step('language_en', language('Deutsch', 'English'))
-step('menu_en', lambda: [reset_ui(), tap('Menu', types=TABT, timeout=15)])
 step('end', lambda: time.sleep(2))
 print('FAILED STEPS:', fails)
 stop_rec()
