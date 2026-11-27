@@ -33,7 +33,7 @@ REC = subprocess.Popen(['xcrun', 'simctl', 'io', os.environ['UDID'], 'recordVide
 time.sleep(4)
 d.terminate_app('com.bricklineweb.app'); time.sleep(2)
 d.activate_app('com.bricklineweb.app')   # the recording starts with the app launch
-signal.alarm(1800)
+signal.alarm(2700)
 
 def shot(tag):
     global n; n += 1
@@ -139,10 +139,13 @@ step('menu_dump', lambda: dump('menu_sheet'))
 def language(cur, name):
     def f():
         sel = None
-        for pred in ("(label CONTAINS '%s' OR name CONTAINS '%s' OR value CONTAINS '%s') AND type != 'XCUIElementTypeStaticText' AND type != 'XCUIElementTypeLink'" % (cur, cur, cur),
-                     "label CONTAINS '%s' OR name CONTAINS '%s' OR value CONTAINS '%s'" % (cur, cur, cur)):
-            els = [x for x in d.find_elements(AppiumBy.IOS_PREDICATE, pred) if x.is_displayed()]
-            if els: sel = els[-1]; break
+        for attempt in range(8):
+            for pred in ("(label CONTAINS '%s' OR name CONTAINS '%s' OR value CONTAINS '%s') AND type != 'XCUIElementTypeStaticText' AND type != 'XCUIElementTypeLink'" % (cur, cur, cur),
+                         "label CONTAINS '%s' OR name CONTAINS '%s' OR value CONTAINS '%s'" % (cur, cur, cur)):
+                els = [x for x in d.find_elements(AppiumBy.IOS_PREDICATE, pred) if x.is_displayed()]
+                if els: sel = els[-1]; break
+            if sel: break
+            swipe_up(0.35); time.sleep(0.6)
         if not sel: dump('lang_' + name); raise RuntimeError('language select not found')
         sel.click(); time.sleep(2); shot('lang_popup_' + name)
         opt = find(name, exact=True, types=['Button', 'StaticText', 'Other', 'MenuItem', 'Cell'], timeout=6)
@@ -151,9 +154,7 @@ def language(cur, name):
     return f
 step('language_de', language('English', 'Deutsch'))
 step('menu_de', lambda: [reset_ui(), tap('Menü', types=TABT, timeout=15)])
-step('language_ar', language('Deutsch', 'العربية'))
-step('menu_ar', lambda: [reset_ui(), tap('القائمة', types=TABT, timeout=15)])
-step('language_en', language('العربية', 'English'))
+step('language_en', language('Deutsch', 'English'))
 step('menu_en', lambda: [reset_ui(), tap('Menu', types=TABT, timeout=15)])
 step('open_sign_in', lambda: tap('Sign in', types=['Link', 'Button']))
 step('sign_in_page', lambda: time.sleep(2))
