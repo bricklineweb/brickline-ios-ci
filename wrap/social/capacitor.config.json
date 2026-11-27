@@ -1,0 +1,23 @@
+{
+ "appId": "com.bricklineweb.social",
+ "appName": "Brickline Social",
+ "webDir": "www",
+ "backgroundColor": "#24171c",
+ "server": {
+  "url": "https://social.bricklineweb.com/",
+  "cleartext": false,
+  "allowNavigation": [
+   "*.bricklinemail.com",
+   "*.bricklineweb.com",
+   "bricklinemail.com",
+   "bricklineweb.com",
+   "challenges.cloudflare.com",
+   "social.bricklineweb.com"
+  ]
+ },
+ "ios": {
+  "contentInset": "automatic",
+  "limitsNavigationsToAppBoundDomains": false,
+  "appendUserAgent": "BricklineApp/1.0 (social.bricklineweb.com; iOS) BricklineStore/appstore"
+ }
+}

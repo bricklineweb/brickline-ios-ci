@@ -1,0 +1,22 @@
+{
+ "appId": "com.bricklineweb.mail",
+ "appName": "Brickline Mail",
+ "webDir": "www",
+ "backgroundColor": "#23161b",
+ "server": {
+  "url": "https://bricklinemail.com/",
+  "cleartext": false,
+  "allowNavigation": [
+   "*.bricklinemail.com",
+   "*.bricklineweb.com",
+   "bricklinemail.com",
+   "bricklineweb.com",
+   "challenges.cloudflare.com"
+  ]
+ },
+ "ios": {
+  "contentInset": "automatic",
+  "limitsNavigationsToAppBoundDomains": false,
+  "appendUserAgent": "BricklineApp/1.0 (bricklinemail.com; iOS) BricklineStore/appstore"
+ }
+}

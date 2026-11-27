@@ -1,0 +1,23 @@
+{
+ "appId": "com.bricklineweb.invoices",
+ "appName": "Brickline Invoices",
+ "webDir": "www",
+ "backgroundColor": "#2f73fe",
+ "server": {
+  "url": "https://invoices.bricklineweb.com/",
+  "cleartext": false,
+  "allowNavigation": [
+   "*.bricklinemail.com",
+   "*.bricklineweb.com",
+   "bricklinemail.com",
+   "bricklineweb.com",
+   "challenges.cloudflare.com",
+   "invoices.bricklineweb.com"
+  ]
+ },
+ "ios": {
+  "contentInset": "automatic",
+  "limitsNavigationsToAppBoundDomains": false,
+  "appendUserAgent": "BricklineApp/1.0 (invoices.bricklineweb.com; iOS) BricklineStore/appstore"
+ }
+}

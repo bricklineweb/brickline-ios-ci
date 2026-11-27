@@ -1,0 +1,49 @@
+name: build-wrappers
+# Builds the Capacitor URL-loader shells (wrap/<app>: Brickline Invoices / Social / Mail) for iOS devices, UNSIGNED.
+# No secrets are used. Signing + upload happen off-CI. Artifact = App.app zip (kept 1 day, deleted after download).
+on:
+  workflow_dispatch:
+    inputs:
+      apps: { description: "space-separated: invoices social mail", required: false, default: "invoices social mail" }
+      runner: { description: "macOS runner label", required: false, default: "macos-15" }
+      build: { description: "CFBundleVersion", required: false, default: "1" }
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs: { apps: "${{ steps.m.outputs.apps }}" }
+    steps:
+      - id: m
+        run: echo "apps=$(python3 -c "import json,sys;print(json.dumps(sys.argv[1].split()))" "${{ inputs.apps }}")" >> "$GITHUB_OUTPUT"
+  build:
+    needs: prep
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { app: "${{ fromJSON(needs.prep.outputs.apps) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: build (unsigned, iphoneos)
+        run: |
+          set -euo pipefail
+          cd wrap/${{ matrix.app }}
+          npm install --no-audit --no-fund
+          npx cap sync ios
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          BID=$(python3 -c "import json;print(json.load(open('capacitor.config.json'))['appId'])")
+          ruby ../../ci/integrate.rb ios/App/App.xcodeproj "$BID" --resources PrivacyInfo.xcprivacy
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ inputs.build || '1' }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive > "$RUNNER_TEMP/xcb.log" 2>&1 || { grep -n "error:" "$RUNNER_TEMP/xcb.log" | head -40; tail -60 "$RUNNER_TEMP/xcb.log"; exit 1; }
+          APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          P="$APP/Info.plist"
+          for k in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion ITSAppUsesNonExemptEncryption UILaunchStoryboardName UILaunchScreen UISupportedInterfaceOrientations UISupportedInterfaceOrientations~ipad NSCameraUsageDescription NSPhotoLibraryUsageDescription DTPlatformVersion DTXcode; do
+            /usr/libexec/PlistBuddy -c "Print :$k" "$P" >/dev/null || { echo "MISSING $k"; exit 1; }; done
+          /usr/libexec/PlistBuddy -c 'Print' "$P" | head -80
+          ls -la "$APP" "$APP/Frameworks" || true
+          mkdir -p "$RUNNER_TEMP/out"; cd "$RUNNER_TEMP/App.xcarchive/Products/Applications" && ditto -c -k --keepParent App.app "$RUNNER_TEMP/out/${{ matrix.app }}-App.app.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.app }}-app", path: "${{ runner.temp }}/out/", retention-days: 1 }
