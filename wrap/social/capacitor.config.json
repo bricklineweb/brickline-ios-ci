@@ -19,5 +19,14 @@
   "contentInset": "automatic",
   "limitsNavigationsToAppBoundDomains": false,
   "appendUserAgent": "BricklineApp/1.0 (social.bricklineweb.com; iOS) BricklineStore/appstore"
+ },
+ "plugins": {
+  "PushNotifications": {
+   "presentationOptions": [
+    "badge",
+    "sound",
+    "alert"
+   ]
+  }
  }
 }
