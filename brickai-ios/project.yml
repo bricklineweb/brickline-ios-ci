@@ -1,0 +1,36 @@
+name: BricklineAI
+options: { bundleIdPrefix: com.bricklineweb, deploymentTarget: { iOS: "15.0" } }
+settings:
+  base:
+    DEVELOPMENT_TEAM: D4SP4L6VA4
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "6"
+    SWIFT_VERSION: "5.0"
+targets:
+  BricklineAI:
+    type: application
+    platform: iOS
+    sources: [Sources, Assets.xcassets, PrivacyInfo.xcprivacy]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bricklineweb.brickai
+        PRODUCT_NAME: "Brickline AI"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Info.plist
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Brickline AI
+        ITSAppUsesNonExemptEncryption: false
+        NSMicrophoneUsageDescription: "Brickline AI uses the microphone for voice conversations with the assistant."
+        NSCameraUsageDescription: "Brickline AI uses the camera so you can show the assistant what you see (video chat and photo questions)."
+        NSPhotoLibraryUsageDescription: "Brickline AI lets you attach photos to your questions."
+        UILaunchScreen: { UIColorName: LaunchBG }
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIUserInterfaceStyle: Dark
