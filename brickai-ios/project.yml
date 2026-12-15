@@ -23,6 +23,8 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Brickline AI
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
         ITSAppUsesNonExemptEncryption: false
         NSMicrophoneUsageDescription: "Brickline AI uses the microphone for voice conversations with the assistant."
         NSCameraUsageDescription: "Brickline AI uses the camera so you can show the assistant what you see (video chat and photo questions)."
